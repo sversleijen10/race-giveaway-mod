@@ -270,9 +270,30 @@ public class Race implements ClientModInitializer {
         List<Car> order = new ArrayList<>(cars);
         order.removeIf(c -> c.crashed != 0);
         order.sort((a, b) -> Double.compare(b.progress, a.progress));
-        for (int i = 0; i < Math.min(3, order.size()); i++)
-            g.drawString(font, (i + 1) + ". " + order.get(i).name + "  lap "
-                + Math.min(LAPS, (int) order.get(i).progress + 1) + "/" + LAPS, cx - 55, cy - 18 + i * 12, 0xFFFFFFFF);
+        // leaderboard: in the middle, moved up on Figure Eight so it doesn't cover the crossing
+        int bx = cx - 75, by = track == 1 ? cy - ry - 4 : cy - 34;
+        boolean pulse = now / 400 % 2 == 0;
+        g.fill(bx - 2, by - 2, bx + 152, by + 72, pulse ? 0xFFFF3040 : 0xFFB01828);
+        g.fill(bx, by, bx + 150, by + 70, 0xF2100814);
+        g.fillGradient(bx, by, bx + 150, by + 14, 0xFFE11D48, 0xFF7F0F28);
+        for (int i = 0; i < 10; i++) // checkered flag strip
+            for (int k = 0; k < 2; k++)
+                g.fill(bx + 128 + i * 2, by + 3 + k * 4, bx + 130 + i * 2, by + 7 + k * 4,
+                    (i + k) % 2 == 0 ? 0xFFFFFFFF : 0xFF000000);
+        g.drawString(font, "LEADERBOARD", bx + 6, by + 3, 0xFFFFFFFF);
+        int[] medals = {0xFFFFD040, 0xFFD0D8E0, 0xFFD08840};
+        for (int i = 0; i < Math.min(3, order.size()); i++) {
+            Car c = order.get(i);
+            int row = by + 17 + i * 18;
+            g.fill(bx + 3, row, bx + 147, row + 16, i == 0 ? 0x60FFD040 : 0x30FFFFFF);
+            g.fill(bx + 5, row + 2, bx + 17, row + 14, medals[i]);
+            g.drawCenteredString(font, "" + (i + 1), bx + 11, row + 4, 0xFF000000);
+            g.fill(bx + 20, row + 2, bx + 23, row + 14, 0xFF000000 | ((c.name.hashCode() & 0x9F9F9F) + 0x505050));
+            g.drawString(font, font.plainSubstrByWidth(c.name, 88), bx + 27, row + 3, 0xFFFFFFFF);
+            g.drawString(font, "L" + Math.min(LAPS, (int) c.progress + 1), bx + 131, row + 3, 0xFFA0F0A0);
+            g.fill(bx + 27, row + 13, bx + 127, row + 15, 0x60000000);
+            g.fill(bx + 27, row + 13, bx + 27 + (int) (100 * Math.min(1, c.progress / LAPS)), row + 15, medals[i]);
+        }
 
         double t = (now - raceStart) / 1000.0;
         if (state == State.RACE && t < 3.7) {
@@ -290,6 +311,14 @@ public class Race implements ClientModInitializer {
             g.fill(cx - 110, cy - 28, cx + 110, cy + 32, 0xF0000000);
             g.drawCenteredString(font, "WINNER: " + winner.name, cx, cy - 16, 0xFF55FF55);
             g.drawCenteredString(font, "Reward: " + reward, cx, cy + 4, 0xFFFFD040);
+            int[] colors = {0xFFFF3040, 0xFFFFD040, 0xFF55FF88, 0xFF40C0FF, 0xFFC084FC, 0xFFFFFFFF};
+            int fall = g.guiHeight() + 20;
+            for (int i = 0; i < 160; i++) { // confetti over the whole screen
+                int fx = (i * 97) % g.guiWidth() + (int) (Math.sin((now + i * 300) / 250.0) * 6);
+                int fy = (int) (((now - doneAt) / (6 + i % 6) + i * 53) % fall) - 10;
+                boolean flip = (now / 120 + i) % 2 == 0; // makes the pieces flutter
+                g.fill(fx, fy, fx + (flip ? 4 : 2), fy + (flip ? 3 : 6), colors[i % colors.length]);
+            }
             if (now - doneAt > 8000) state = State.IDLE;
         }
     }
